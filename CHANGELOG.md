@@ -4,6 +4,52 @@ Toutes les modifications notables sont documentées ici.
 
 ---
 
+## [v1.10] — 2026-09-09 — Un baromètre absent ne bloque plus le boot
+
+### Corrigé
+- **`setup()` s'arrêtait définitivement si le BME280 manquait** — `while (1) delay(1000);`.
+  Tout ce qui suit ne s'exécutait jamais : DS18B20, WiFi, NTP, stats, ThingSpeak —
+  et **`ArduinoOTA.begin()`**, donc la carte devenait **irrécupérable à distance**.
+  Le watchdog n'étant armé qu'en fin de `setup()`, elle ne redémarrait même pas :
+  blocage silencieux indéfini. C'est ce qui a imposé de rapatrier la carte au bureau.
+
+  > La v1.7 avait corrigé le même travers dans `sendThingSpeak()` après la panne du
+  > 06/09. Le blocage de `setup()` avait survécu — et il intervient **avant**, donc le
+  > code résilient écrit alors n'a jamais eu l'occasion de tourner. Le reste du
+  > firmware sait pourtant se passer du capteur : les vues affichent son absence,
+  > `field5` reste envoyé en battement de cœur, et `loop()` le resonde à chaque cycle.
+
+### Ajouté
+- **Détection automatique BME280 / BMP280.** `Adafruit_BME280::begin()` refuse un
+  BMP280 sur le `chip_id` sans dire pourquoi — d'où un « NON DETECTE » trompeur sur un
+  capteur présent et fonctionnel. Le registre `0xD0` est désormais lu **avant**
+  d'initialiser, et le pilote choisi en conséquence :
+
+  | `chip_id` | Capteur | Traitement |
+  |---|---|---|
+  | `0x60` | BME280 | T° + humidité + pression |
+  | `0x58` / `0x57` / `0x56` | BMP280 | T° + pression, **humidité = NaN** |
+  | `0x61` | BME680 | identifié et nommé, non géré (autre bibliothèque) |
+
+  Rien d'autre n'a eu besoin de changer : l'affichage rend déjà chaque NaN en `--.-`
+  grisé et `sendThingSpeak()` teste déjà `isnan(g_hum)` avant `field3`. Les libellés
+  suivent le capteur réel — sinon une humidité absente resterait inexplicable.
+
+- **Diagnostic I²C sur échec** : scan du bus et lecture du `chip_id` en 0x76/0x77, sur
+  le TFT **et** le port série. Bus vide → alimentation ou câblage ; adresse présente
+  mais identité refusée → mauvais capteur.
+
+### Modifié
+- **Trace « Economiseur actif » retirée.** Elle n'apparaît qu'à l'*entrée* dans
+  l'économiseur ; si elle revenait régulièrement, c'est que l'écran se réveillait seul.
+  Un compteur en page Système serait plus parlant qu'une ligne de log — à reprendre si
+  le sujet ressort.
+- **`sketch.yaml` : `esp32dev` → `d1_mini32`.** Cet identifiant n'existe plus en core
+  ESP32 3.x, **et ce n'était pas la bonne carte** (WEMOS D1 MINI ESP32). Toute
+  compilation en ligne de commande échouait.
+
+---
+
 ## [v1.9] — 2026-09-06 — Compteurs drops / roams distincts
 
 ### Ajouté

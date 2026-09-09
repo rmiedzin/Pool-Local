@@ -2,7 +2,7 @@
 //  Pool Data — ESP32 D1 Mini
 //  Voir CHANGELOG.md pour l'historique complet
 // ═══════════════════════════════════════════════════════════
-#define FW_VERSION "v1.9"
+#define FW_VERSION "v1.10"
 
 #ifndef ARDUINO_ARCH_ESP32
   #error "Board incorrect — sélectionner : Tools > Board > ESP32 Dev Module"
@@ -731,7 +731,10 @@ void enterScreensaver() {
   ledcWrite(LED_PIN, 18);   // ~7% luminosité
   drawScreensaver();
   g_saverRefresh = millis();
-  Serial.println(F("Economiseur actif"));
+  // Trace retiree : elle n'apparait qu'a l'entree dans l'economiseur, mais un
+  // reveil parasite du tactile la faisait revenir toutes les 5 min et polluait
+  // la console. Si la question des reveils intempestifs revient, un compteur
+  // en page Systeme sera plus parlant qu'une ligne de log.
 }
 
 void wakeFromScreensaver() {
