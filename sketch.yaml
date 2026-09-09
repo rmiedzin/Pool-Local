@@ -1,12 +1,14 @@
-# Config board — Pool-Data (ESP32 DevKit + TFT + BME280 + DS18B20)
-# Board: ESP32 Dev Module | Partition: Minimal SPIFFS 1.9MB APP with OTA (obligatoire)
+# Config board — Pool-Data (WEMOS D1 Mini ESP32 + TFT + BME280/BMP280 + DS18B20)
+# Board: WEMOS D1 MINI ESP32 | Partition: Minimal SPIFFS 1.9MB APP with OTA (obligatoire)
+# NB : l'identifiant etait 'esp32dev' en core ESP32 2.x — il n'existe plus en 3.x,
+#      et ce n'etait de toute facon pas la bonne carte. Le bon id est d1_mini32.
 # Upload filaire 460800 ; OTA disponible (port réseau "Pool-Data") — port 3232.
 # Piège macOS Tahoe : si le port OTA n'apparaît pas, voir fix mdns-discovery dans ROADMAP.md.
-default_fqbn: esp32:esp32:esp32dev:UploadSpeed=460800,PartitionScheme=min_spiffs
+default_fqbn: esp32:esp32:d1_mini32:UploadSpeed=460800,PartitionScheme=min_spiffs
 default_port: ""
 
 profiles:
-  esp32dev:
-    fqbn: esp32:esp32:esp32dev:UploadSpeed=460800,PartitionScheme=min_spiffs
+  d1_mini32:
+    fqbn: esp32:esp32:d1_mini32:UploadSpeed=460800,PartitionScheme=min_spiffs
     platforms:
       - platform: esp32:esp32

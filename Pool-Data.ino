@@ -13,6 +13,7 @@
 #include <time.h>
 #include <HTTPClient.h>
 #include <Adafruit_BME280.h>
+#include <Adafruit_BMP280.h>   // certains modules vendus « BME280 » sont des BMP280
 #include <OneWire.h>
 #include <DallasTemperature.h>
 #include <TFT_eSPI.h>  // FreeSans9pt7b / FreeSansBold12/18/24pt7b inclus via gfxfont.h
@@ -86,6 +87,7 @@ unsigned long lastWifiRetry   = 0;
 #define SDA_PIN  21
 #define SCL_PIN  22
 Adafruit_BME280 bme;
+Adafruit_BMP280 bmp;   // utilise a la place de bme si le module est un BMP280
 
 // ── DS18B20 ─────────────────────────────────────────────────
 #define ONE_WIRE_BUS 17
@@ -112,6 +114,12 @@ float g_hum     = NAN;
 float g_press   = NAN;
 float g_tempEau = DEVICE_DISCONNECTED_C;
 bool  g_bmeOK   = false;
+// Identifiant de puce du barometre, lu au registre 0xD0 :
+//   0x60 = BME280 (T + humidite + pression)
+//   0x58 / 0x57 / 0x56 = BMP280 (T + pression, PAS d'hygrometre)
+//   0x61 = BME680 (autre bibliotheque, non gere)
+//   0    = aucun capteur detecte
+uint8_t g_baroID = 0;
 bool  g_dsOK    = false;
 bool  g_wifiOK  = false;
 bool  g_ntpOK   = false;
@@ -324,6 +332,74 @@ void splashLog(const char* msg, uint16_t color = TFT_WHITE) {
   tft.print(msg);
   Serial.println(msg);
   splashY += 14;
+}
+
+
+// ─────────────────────────────────────────────────────────────
+// Lit le registre CHIP_ID (0xD0) d'un capteur Bosch à l'adresse donnée.
+// C'est le seul moyen de distinguer un BME280 d'un BMP280 : même boîtier,
+// mêmes adresses I²C, même carte de registres — mais pas d'hygromètre sur
+// le BMP. Retourne 0 si rien ne répond.
+// ─────────────────────────────────────────────────────────────
+uint8_t baroChipId(uint8_t addr) {
+  Wire.beginTransmission(addr);
+  if (Wire.endTransmission() != 0) return 0;
+  Wire.beginTransmission(addr);
+  Wire.write(0xD0);
+  if (Wire.endTransmission() != 0) return 0;
+  if (Wire.requestFrom(addr, (uint8_t)1) != 1) return 0;
+  return Wire.read();
+}
+
+// Nom lisible du capteur, pour les splashs et la page Système.
+const char* baroName(uint8_t id) {
+  switch (id) {
+    case 0x60: return "BME280";
+    case 0x56:
+    case 0x57:
+    case 0x58: return "BMP280";
+    case 0x61: return "BME680";
+    default:   return "?";
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// Diagnostic I²C — appelé quand aucun baromètre n'est détecté.
+// Transforme « NON DETECTE » en une cause exploitable :
+//   bus vide          → alimentation ou câblage SDA/SCL
+//   0x76/0x77 présent → le module répond, c'est son identité qui cloche
+//   autres adresses   → mauvais bus ou conflit
+// Sortie sur le TFT *et* le port série (splashLog fait les deux), donc
+// utilisable écran débranché.
+// ─────────────────────────────────────────────────────────────
+void i2cScanReport() {
+  char line[64] = "  Bus I2C : ";
+  int  n = 0;
+  for (uint8_t a = 1; a < 127; a++) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) {
+      char hex[8];
+      snprintf(hex, sizeof(hex), "0x%02X ", a);
+      strlcat(line, hex, sizeof(line));
+      n++;
+    }
+  }
+  // Une seule ligne récapitulative, pas une par adresse : le splash n'a que
+  // 12 lignes avant de déborder de l'écran.
+  if (n == 0) strlcat(line, "VIDE - verif alim et SDA/SCL", sizeof(line));
+  splashLog(line, n ? TFT_YELLOW : TFT_ORANGE);
+
+  // Registre 0xD0 = CHIP_ID. C'est le test décisif : un module qui répond en
+  // 0x76 mais que begin() refuse n'est pas un BME280. Beaucoup de modules
+  // vendus comme tels sont des BMP280 — même boîtier, pas d'hygrométrie —
+  // et la bibliothèque Adafruit les rejette sur cet identifiant.
+  for (uint8_t a = 0x76; a <= 0x77; a++) {
+    uint8_t id = baroChipId(a);
+    if (!id) continue;
+    char msg[52];
+    snprintf(msg, sizeof(msg), "  0x%02X chip_id 0x%02X = %s", a, id, baroName(id));
+    splashLog(msg, TFT_YELLOW);
+  }
 }
 
 
@@ -722,7 +798,7 @@ void drawViewPoolHouse() {
     tft.setFreeFont(&FreeSansBold9pt7b); tft.setTextSize(1);
     tft.setTextColor(TFT_ORANGE, TFT_BLACK);
     tft.setTextDatum(MC_DATUM);
-    tft.drawString("BME280 absent", 160, 141);
+    tft.drawString("Barometre absent", 160, 141);
     tft.setTextDatum(TL_DATUM); tft.setTextFont(1);
     return;
   }
@@ -888,7 +964,10 @@ void drawViewDebug() {
   tft.setCursor(4, y); tft.print(dtBuf); y += dy;
 
   // ── 2. Capteurs ── col1=x4  col2=x160
-  tft.setTextColor(TFT_WHITE, TFT_BLACK); tft.setCursor(4,   y); tft.print("BME280 : ");
+  // Nom reel du capteur : un BMP280 monte a la place d'un BME280 doit se voir
+  // ici, sinon l'humidite a « --.- » reste inexplicable.
+  tft.setTextColor(TFT_WHITE, TFT_BLACK); tft.setCursor(4,   y);
+  tft.print(g_baroID ? baroName(g_baroID) : "Barometre"); tft.print(" : ");
   tft.setTextColor(g_bmeOK ? TFT_GREEN : TFT_RED, TFT_BLACK); tft.print(g_bmeOK ? "OK" : "ERR");
   tft.setTextColor(TFT_WHITE, TFT_BLACK); tft.setCursor(160, y); tft.print("DS18B20 : ");
   tft.setTextColor(g_dsOK  ? TFT_GREEN : TFT_RED, TFT_BLACK); tft.print(g_dsOK  ? "OK" : "ERR");
@@ -1290,24 +1369,54 @@ void setup() {
   // ── BME280 ──
   Wire.begin(SDA_PIN, SCL_PIN);
   delay(100);
-  splashLog("> BME280...");
-  g_bmeOK = bme.begin(0x76);
-  if (!g_bmeOK) g_bmeOK = bme.begin(0x77);
-  if (!g_bmeOK) {
-    splashLog("  NON DETECTE — verif SDA/SCL", TFT_RED);
-    while (1) delay(1000);
+  splashLog("> Barometre...");
+
+  // Identifier AVANT d'initialiser. Adafruit_BME280::begin() refuse un BMP280
+  // sur le chip_id sans dire pourquoi — d'où l'ancien « NON DETECTE » trompeur
+  // sur un capteur pourtant présent et fonctionnel.
+  uint8_t addr = 0;
+  for (uint8_t a = 0x76; a <= 0x77 && !addr; a++)
+    if (baroChipId(a)) addr = a;
+  g_baroID = addr ? baroChipId(addr) : 0;
+
+  if (g_baroID == 0x60) {                                   // BME280
+    g_bmeOK = bme.begin(addr);
+    if (g_bmeOK)
+      bme.setSampling(Adafruit_BME280::MODE_FORCED,
+                      Adafruit_BME280::SAMPLING_X1,
+                      Adafruit_BME280::SAMPLING_X1,
+                      Adafruit_BME280::SAMPLING_X1,
+                      Adafruit_BME280::FILTER_OFF);
+  } else if (g_baroID == 0x58 || g_baroID == 0x57 || g_baroID == 0x56) {
+    g_bmeOK = bmp.begin(addr, g_baroID);                    // BMP280 : sans hygro
+    if (g_bmeOK)
+      bmp.setSampling(Adafruit_BMP280::MODE_FORCED,
+                      Adafruit_BMP280::SAMPLING_X1,        // température
+                      Adafruit_BMP280::SAMPLING_X1,        // pression
+                      Adafruit_BMP280::FILTER_OFF,
+                      Adafruit_BMP280::STANDBY_MS_1);
   }
-  bme.setSampling(Adafruit_BME280::MODE_FORCED,
-                  Adafruit_BME280::SAMPLING_X1,
-                  Adafruit_BME280::SAMPLING_X1,
-                  Adafruit_BME280::SAMPLING_X1,
-                  Adafruit_BME280::FILTER_OFF);
-  {
-    bme.takeForcedMeasurement();
-    float t0 = bme.readTemperature() + BME_TEMP_OFFSET;
-    char msg[48];
-    snprintf(msg, sizeof(msg), "  OK  %.1f C  (offset %.1f C)", t0, (float)BME_TEMP_OFFSET);
+
+  if (!g_bmeOK) {
+    // PAS d'arrêt du firmware. La station doit continuer à remonter la T° eau
+    // et le RSSI — et surtout garder l'OTA, sinon un capteur absent rend la
+    // carte irrécupérable à distance. C'est déjà l'intention du reste du code :
+    // sendThingSpeak() omet les champs concernés, les vues affichent l'absence,
+    // et loop() resonde le capteur à chaque cycle et le récupère s'il revient.
+    // Orange et non rouge : convention du DS18B20 plus bas — rouge = fatal,
+    // orange = mode dégradé.
+    splashLog("  NON DETECTE — diagnostic :", TFT_ORANGE);
+    i2cScanReport();
+  } else {
+    float t0;
+    if (g_baroID == 0x60) { bme.takeForcedMeasurement(); t0 = bme.readTemperature(); }
+    else                  { bmp.takeForcedMeasurement(); t0 = bmp.readTemperature(); }
+    char msg[64];
+    snprintf(msg, sizeof(msg), "  %s 0x%02X  %.1f C  (offset %.1f C)",
+             baroName(g_baroID), addr, t0 + BME_TEMP_OFFSET, (float)BME_TEMP_OFFSET);
     splashLog(msg, TFT_GREEN);
+    if (g_baroID != 0x60)
+      splashLog("  BMP280 : pas d'hygrometre, humidite = ---", TFT_ORANGE);
   }
 
   // ── DS18B20 ──
@@ -1556,13 +1665,24 @@ void loop() {
   if (now - lastRead >= READ_INTERVAL) {
     lastRead = now;
 
-    bme.takeForcedMeasurement();
-    float rawAir = bme.readTemperature();
+    // Même séquence pour les deux capteurs, au registre d'humidité près :
+    // le BMP280 n'en a pas, rawHum reste donc NAN et l'affichage montre « --.- ».
+    float rawAir = NAN, rawHum = NAN, rawPress = NAN;
+    if (g_baroID == 0x60) {
+      bme.takeForcedMeasurement();
+      rawAir   = bme.readTemperature();
+      rawHum   = bme.readHumidity();
+      rawPress = bme.readPressure() / 100.0f;
+    } else if (g_baroID) {
+      bmp.takeForcedMeasurement();
+      rawAir   = bmp.readTemperature();
+      rawPress = bmp.readPressure() / 100.0f;
+    }
     g_bmeOK = !isnan(rawAir) && (rawAir > -40.f) && (rawAir < 85.f);
     if (g_bmeOK) {
       g_tempAir = rawAir + BME_TEMP_OFFSET;
-      g_hum     = bme.readHumidity();
-      g_press   = bme.readPressure() / 100.0f;
+      g_hum     = rawHum;
+      g_press   = rawPress;
     } else {
       g_tempAir = NAN;
       g_hum     = NAN;
