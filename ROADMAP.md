@@ -195,6 +195,45 @@ Cocher quand implémenté.
 
 ---
 
+## Backport depuis c3-headless
+
+La branche `c3-headless` (croquis `Pool-Data-C3.ino`, worktree
+`~/Documents/Arduino/Pool-Data-C3`) a reçu plusieurs garde-fous qui manquent à
+`main` et à Pool-House RLCD42. Tous suivent la même règle : **une chose qui
+répond n'est pas une chose qui fonctionne.**
+
+- [ ] **Bulletin d'état ThingSpeak** (`buildStatus()` + `loadSysCounters()`) —
+      cause du dernier redémarrage via `esp_reset_reason()`, compteurs de boots
+      et de plantages persistés en NVS (espace `pool-sys`, écrits au démarrage
+      uniquement). C'est la seule trace qui survive à un plantage.
+- [ ] **Plages de plausibilité par grandeur** — seule la température air était
+      contrôlée. Humidité 0-100 %, pression 300-1100 hPa, T° eau −20…60 °C, et
+      chaque rejet journalisé avec la valeur fautive. Vécu : un BME280 au canal
+      de température mort annonçait −146,64 °C, 35 % et 531 hPa en se déclarant
+      sain. La température commande — elle alimente `t_fine`, donc elle
+      discrédite les deux autres ; l'inverse est faux, d'où une validation
+      séparée pour chacune.
+- [ ] **`chip_id` CONNU exigé**, jamais « non nul » — sur une ligne qui flotte,
+      un octet de bruit suffisait à faire croire à un capteur présent.
+- [ ] **Réinitialisation du pilote au retour d'un capteur** — une puce qui a
+      perdu son alimentation repart en sommeil, échantillonnage désactivé, et
+      `takeForcedMeasurement()` ne réécrit jamais `CONTROLHUMID` : elle
+      reviendrait avec température et pression correctes et **l'humidité
+      définitivement muette**. Concerne directement `main`, dont le montage a
+      justement des contacts douteux.
+- [ ] **Contrôle de présence toutes les 15 s** au lieu de 5 min, et réessai
+      tant qu'un capteur est présent mais inexploitable — sinon un échange à
+      chaud entre deux capteurs identiques passe inaperçu (même présence, même
+      `chip_id`), et la bibliothèque continue d'utiliser **l'étalonnage du
+      capteur précédent**.
+- [ ] **Diagnostic WiFi** — raison de déconnexion en clair (`AUTH_EXPIRE`,
+      `BEACON_TIMEOUT`…), mode d'authentification et BSSID de chaque nœud au
+      scan, essai des nœuds un par un du plus fort au plus faible.
+- [ ] **Trace série homogène** — `main` écrivait `nan` pour le baromètre et
+      `ERR` pour l'eau dans la même ligne.
+
+---
+
 ## Hardware
 
 - [ ] **Résistance DS18B20 : 4.7kΩ → 1kΩ** — câble 4m = marginal avec 4.7kΩ (AN148 Maxim)
@@ -205,6 +244,20 @@ Cocher quand implémenté.
 ---
 
 ## PoolWatch — app iOS & watchOS
+
+- [ ] **Exploiter le champ `status` de ThingSpeak** — la branche `c3-headless`
+      joint désormais un bulletin d'état à chaque envoi, 255 caractères max :
+      `up=3h12,rst=TaskWDT,boot=7,crash=2,drop=1,roam=0,heap=178k,bme=OK,ds=OK,ts=41/0`
+  > Lecture : `https://api.thingspeak.com/channels/<ID>/status.json?results=20`
+  > (ou `.csv`), et le champ `status` accompagne déjà chaque entrée de
+  > `feeds.json` — donc rien de plus à requêter si l'app lit déjà le flux.
+  >
+  > Intérêt pour l'app : une vue de débogage qui dit **pourquoi** la station a
+  > redémarré (`rst`), combien de fois (`boot`/`crash`), si ses capteurs
+  > répondent, et l'état du lien WiFi. Aujourd'hui l'app ne voit que « des
+  > données arrivent » ou « rien n'arrive ».
+  >
+  > `drop` et `roam` sont par session, `boot` et `crash` cumulés en NVS.
 
 ### Design / UX (prochaine session)
 
