@@ -1,0 +1,520 @@
+<title>Câblage Pool-Data</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+
+<style>
+  :root {
+    --paper:   #E9EDF0;
+    --surface: #FFFFFF;
+    --sunken:  #DFE5E9;
+    --ink:     #131A20;
+    --muted:   #56676F;
+    --line:    #C4D0D7;
+    --hot:     #C0392B;   /* rail + / fil rouge */
+    --gnd:     #1B2429;   /* rail − / fil noir  */
+    --i2c:     #1C6BA8;   /* fil bleu  */
+    --owire:   #B57C0A;   /* fil jaune */
+    --warn-bg: #FBEEE9;
+
+    --f-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+    --f-body:    "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    --f-mono:    "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:   #0E1417;
+      --surface: #161E23;
+      --sunken:  #111A1F;
+      --ink:     #E2E9EE;
+      --muted:   #8B9AA4;
+      --line:    #2B373E;
+      --hot:     #E8705F;
+      --gnd:     #9EAEB8;
+      --i2c:     #64AFE6;
+      --owire:   #DDAC4B;
+      --warn-bg: #241A17;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper:   #0E1417;
+    --surface: #161E23;
+    --sunken:  #111A1F;
+    --ink:     #E2E9EE;
+    --muted:   #8B9AA4;
+    --line:    #2B373E;
+    --hot:     #E8705F;
+    --gnd:     #9EAEB8;
+    --i2c:     #64AFE6;
+    --owire:   #DDAC4B;
+    --warn-bg: #241A17;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--f-body);
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  .wrap {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 40px 24px 72px;
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+  }
+
+  /* ---------- en-tête ---------- */
+  .masthead { display: flex; flex-direction: column; gap: 14px; }
+  .eyebrow {
+    font-family: var(--f-mono);
+    font-size: 12px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h1 {
+    font-family: var(--f-display);
+    font-weight: 700;
+    font-size: clamp(34px, 6vw, 52px);
+    line-height: 1.02;
+    letter-spacing: -.02em;
+    margin: 0;
+    text-wrap: balance;
+  }
+  .standfirst { max-width: 64ch; color: var(--muted); margin: 0; }
+  .standfirst strong { color: var(--ink); font-weight: 600; }
+
+  .bom {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    font-family: var(--f-mono); font-size: 12.5px;
+  }
+  .bom span {
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    padding: 4px 9px;
+    background: var(--surface);
+  }
+
+  /* ---------- sections ---------- */
+  h2 {
+    font-family: var(--f-display);
+    font-weight: 600;
+    font-size: 21px;
+    letter-spacing: -.01em;
+    margin: 0 0 14px;
+  }
+  section { display: flex; flex-direction: column; }
+  p { margin: 0 0 12px; max-width: 68ch; }
+  p:last-child { margin-bottom: 0; }
+
+  /* ---------- figures ---------- */
+  figure {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .board {
+    padding: 20px 16px 8px;
+    overflow-x: auto;
+    background-image: radial-gradient(circle, var(--line) 1px, transparent 1.4px);
+    background-size: 16px 16px;
+    background-position: 8px 8px;
+  }
+  .board svg { display: block; width: 100%; min-width: 620px; height: auto; }
+  figcaption {
+    border-top: 1px solid var(--line);
+    padding: 11px 16px;
+    font-size: 13.5px;
+    color: var(--muted);
+    background: var(--sunken);
+  }
+  figcaption b { color: var(--ink); font-weight: 600; }
+
+  .sv-label { font-family: var(--f-mono); font-size: 12px; fill: var(--ink); }
+  .sv-dim   { font-family: var(--f-mono); font-size: 11.5px; fill: var(--muted); }
+  .sv-name  { font-family: var(--f-display); font-size: 14px; font-weight: 600; fill: var(--ink); }
+  .sv-sub   { font-family: var(--f-mono); font-size: 11px; fill: var(--muted); }
+
+  /* ---------- tableaux ---------- */
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  caption {
+    text-align: left;
+    font-family: var(--f-display);
+    font-weight: 600;
+    font-size: 15px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-bottom: 0;
+    background: var(--sunken);
+  }
+  th, td { padding: 8px 12px; text-align: left; border-top: 1px solid var(--line); }
+  th {
+    font-family: var(--f-mono); font-weight: 400; font-size: 11.5px;
+    letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+    border-top: 0;
+  }
+  td.io { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+  .swatch {
+    display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+    margin-right: 7px; vertical-align: baseline;
+    border: 1px solid rgba(128,128,128,.45);
+  }
+
+  /* ---------- avertissements ---------- */
+  .traps { display: flex; flex-direction: column; gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .trap { background: var(--surface); padding: 14px 16px; display: grid; grid-template-columns: 128px 1fr; gap: 18px; }
+  .trap dt {
+    font-family: var(--f-mono); font-size: 12px; letter-spacing: .04em;
+    text-transform: uppercase; color: var(--muted); padding-top: 2px;
+  }
+  .trap dd { margin: 0; font-size: 14.5px; }
+  .trap.critical { background: var(--warn-bg); }
+  .trap.critical dt { color: var(--hot); }
+  .trap b { font-weight: 600; }
+
+  @media (max-width: 560px) {
+    .trap { grid-template-columns: 1fr; gap: 4px; }
+  }
+
+  .note {
+    border-left: 2px solid var(--hot);
+    padding: 2px 0 2px 16px;
+    color: var(--muted);
+    font-size: 14.5px;
+    max-width: 68ch;
+  }
+  .note b { color: var(--ink); font-weight: 600; }
+  code { font-family: var(--f-mono); font-size: .92em; }
+
+  footer {
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+    font-family: var(--f-mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* ---------- impression : une fiche d'atelier, pas une capture d'écran ----------
+     Les sélecteurs reprennent la spécificité des blocs de thème sombre, sinon
+     une impression depuis un OS en sombre sortirait sur fond noir. */
+  @media print {
+    :root,
+    :root[data-theme="dark"],
+    :root:not([data-theme="light"]) {
+      --paper:   #FFFFFF;
+      --surface: #FFFFFF;
+      --sunken:  #F1F4F6;
+      --ink:     #000000;
+      --muted:   #4A5459;
+      --line:    #9AA5AB;
+      --hot:     #B03225;
+      --gnd:     #1B2429;
+      --i2c:     #175E96;
+      --owire:   #99680A;
+      --warn-bg: #F7F1EF;
+    }
+    @page { margin: 14mm; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { background: #fff; font-size: 10.5pt; line-height: 1.45; }
+    .wrap { max-width: none; padding: 0; gap: 22px; }
+    h1 { font-size: 28pt; }
+    h2 { font-size: 13pt; }
+    /* le fond perforé mange du toner et n'apporte rien sur papier */
+    .board { background-image: none; padding: 10px 0 2px; overflow: visible; }
+    .board svg { min-width: 0; }
+    /* rien ne doit se couper au milieu d'un schéma ou d'un tableau */
+    figure, table, .traps, .trap, section { break-inside: avoid; }
+    footer { break-before: avoid; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="eyebrow">Pool-Data · plaque à trous · révision soudée</div>
+    <h1>Câblage Pool-Data</h1>
+    <p class="standfirst">Brochage de la carte soudée qui remplace la breadboard. Trois mois en local à chlore
+      avaient noirci les contacts : deux capteurs successifs déclarés absents, et un banc de test a montré
+      qu'ils allaient bien. <strong>La panne était dans le câblage, pas dans les capteurs.</strong>
+      Les GPIO ci-dessous sont ceux du firmware actuel — rien à changer côté code.</p>
+    <div class="bom">
+      <span>D1 Mini ESP32</span>
+      <span>BMP280 / BME280</span>
+      <span>DS18B20</span>
+      <span>R 4,7 kΩ</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>Les cinq broches utilisées</h2>
+    <figure>
+      <div class="board">
+        <svg viewBox="0 0 780 500" role="img"
+             aria-label="Brochage du D1 Mini ESP32 : IO22 vers SCL, IO21 vers SDA, IO17 vers DATA du DS18B20, plus 3V3 et GND. Toutes les autres broches sont libres.">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+            </marker>
+          </defs>
+
+          <!-- corps de la carte -->
+          <rect x="310" y="60" width="160" height="400" rx="5" fill="var(--sunken)" stroke="var(--ink)" stroke-width="1.5"/>
+          <rect x="352" y="460" width="76" height="14" rx="2" fill="var(--sunken)" stroke="var(--muted)" stroke-width="1.2"/>
+          <text class="sv-sub" x="390" y="491" text-anchor="middle">USB micro</text>
+          <text class="sv-name" x="390" y="46" text-anchor="middle">D1 Mini ESP32</text>
+
+          <!-- ============ colonne GAUCHE ============ -->
+          <!-- 1 RST -->
+          <rect x="296" y="82" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="322" y="92" fill="var(--muted)">RST</text>
+          <!-- 2 SVP -->
+          <rect x="296" y="120" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="322" y="130" fill="var(--muted)">SVP (36)</text>
+          <!-- 3 IO26 -->
+          <rect x="296" y="158" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="322" y="168" fill="var(--muted)">IO26</text>
+          <!-- 4 IO18 -->
+          <rect x="296" y="196" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="322" y="206" fill="var(--muted)">IO18</text>
+          <!-- 5 IO19 -->
+          <rect x="296" y="234" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="322" y="244" fill="var(--muted)">IO19</text>
+          <!-- 6 IO23 -->
+          <rect x="296" y="272" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="322" y="282" fill="var(--muted)">IO23</text>
+          <!-- 7 IO5 -->
+          <rect x="296" y="310" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="322" y="320" fill="var(--muted)">IO5</text>
+          <!-- 8 3V3  ← utilisé -->
+          <rect x="296" y="348" width="14" height="12" fill="var(--hot)"/>
+          <text class="sv-label" x="322" y="358" fill="var(--ink)">3V3</text>
+          <line x1="296" y1="354" x2="238" y2="354" stroke="var(--hot)" stroke-width="2.5"/>
+          <text class="sv-label" x="230" y="351" text-anchor="end" fill="var(--hot)">rail + 3,3 V</text>
+          <text class="sv-sub"   x="230" y="366" text-anchor="end">fil rouge</text>
+          <!-- 9 TCK -->
+          <rect x="296" y="386" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="322" y="396" fill="var(--muted)">TCK (13)</text>
+          <!-- 10 SD3 -->
+          <rect x="296" y="424" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="322" y="434" fill="var(--muted)">SD3</text>
+
+          <!-- ============ colonne DROITE ============ -->
+          <!-- 1 TXD -->
+          <rect x="470" y="82" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="458" y="92" text-anchor="end" fill="var(--muted)">TXD (1)</text>
+          <!-- 2 RXD -->
+          <rect x="470" y="120" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="458" y="130" text-anchor="end" fill="var(--muted)">RXD (3)</text>
+          <!-- 3 IO22 ← utilisé -->
+          <rect x="470" y="158" width="14" height="12" fill="var(--i2c)"/>
+          <text class="sv-label" x="458" y="168" text-anchor="end" fill="var(--ink)">IO22</text>
+          <line x1="484" y1="164" x2="542" y2="164" stroke="var(--i2c)" stroke-width="2.5"/>
+          <text class="sv-label" x="550" y="161" fill="var(--i2c)">BMP · SCL</text>
+          <text class="sv-sub"   x="550" y="176">I²C horloge</text>
+          <!-- 4 IO21 ← utilisé -->
+          <rect x="470" y="196" width="14" height="12" fill="var(--i2c)"/>
+          <text class="sv-label" x="458" y="206" text-anchor="end" fill="var(--ink)">IO21</text>
+          <line x1="484" y1="202" x2="542" y2="202" stroke="var(--i2c)" stroke-width="2.5"/>
+          <text class="sv-label" x="550" y="199" fill="var(--i2c)">BMP · SDA</text>
+          <text class="sv-sub"   x="550" y="214">I²C données</text>
+          <!-- 5 IO17 ← utilisé -->
+          <rect x="470" y="234" width="14" height="12" fill="var(--owire)"/>
+          <text class="sv-label" x="458" y="244" text-anchor="end" fill="var(--ink)">IO17</text>
+          <line x1="484" y1="240" x2="542" y2="240" stroke="var(--owire)" stroke-width="2.5"/>
+          <text class="sv-label" x="550" y="237" fill="var(--owire)">DS18B20 · DATA</text>
+          <text class="sv-sub"   x="550" y="252">+ 4,7 kΩ vers 3V3</text>
+          <!-- 6 IO16 -->
+          <rect x="470" y="272" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="458" y="282" text-anchor="end" fill="var(--muted)">IO16</text>
+          <!-- 7 GND ← utilisé -->
+          <rect x="470" y="310" width="14" height="12" fill="var(--gnd)"/>
+          <text class="sv-label" x="458" y="320" text-anchor="end" fill="var(--ink)">GND</text>
+          <line x1="484" y1="316" x2="542" y2="316" stroke="var(--gnd)" stroke-width="2.5"/>
+          <text class="sv-label" x="550" y="313" fill="var(--ink)">rail − GND</text>
+          <text class="sv-sub"   x="550" y="328">fil noir</text>
+          <!-- 8 VCC -->
+          <rect x="470" y="348" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="458" y="358" text-anchor="end" fill="var(--muted)">VCC</text>
+          <!-- 9 TDO -->
+          <rect x="470" y="386" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="458" y="396" text-anchor="end" fill="var(--muted)">TDO</text>
+          <!-- 10 SDD -->
+          <rect x="470" y="424" width="14" height="12" fill="var(--muted)" opacity=".45"/>
+          <text class="sv-label" x="458" y="434" text-anchor="end" fill="var(--muted)">SDD</text>
+        </svg>
+      </div>
+      <figcaption>Vue de dessus, USB vers le bas. Seules les cinq broches en couleur sont soudées&nbsp;;
+        <b>les broches grisées restent libres</b> — dont les sept qu'occupait l'écran TFT.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Le schéma, et la résistance qu'on oublie</h2>
+    <figure>
+      <div class="board">
+        <svg viewBox="0 0 780 440" role="img"
+             aria-label="Schéma : rail 3,3 V en haut, rail GND en bas, ESP32 au centre, BMP280 à gauche relié par SCL et SDA, DS18B20 à droite relié par DATA, avec une résistance de 4,7 kilo-ohms entre DATA et le rail 3,3 V.">
+
+          <!-- rails -->
+          <line x1="40" y1="70" x2="740" y2="70" stroke="var(--hot)" stroke-width="3"/>
+          <text class="sv-label" x="40" y="56" fill="var(--hot)">rail + 3,3 V</text>
+          <line x1="40" y1="380" x2="740" y2="380" stroke="var(--gnd)" stroke-width="3"/>
+          <text class="sv-label" x="40" y="401" fill="var(--ink)">rail − GND</text>
+
+          <!-- blocs -->
+          <rect x="40"  y="160" width="150" height="120" rx="4" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/>
+          <text class="sv-name" x="115" y="208" text-anchor="middle">BMP280</text>
+          <text class="sv-sub"  x="115" y="228" text-anchor="middle">ou BME280 · 0x76</text>
+          <text class="sv-sub"  x="115" y="246" text-anchor="middle">3,3 V uniquement</text>
+
+          <rect x="300" y="140" width="160" height="160" rx="4" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/>
+          <text class="sv-name" x="380" y="214" text-anchor="middle">D1 Mini ESP32</text>
+          <text class="sv-sub"  x="380" y="234" text-anchor="middle">Wemos / LOLIN</text>
+
+          <rect x="570" y="160" width="150" height="120" rx="4" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/>
+          <text class="sv-name" x="645" y="208" text-anchor="middle">DS18B20</text>
+          <text class="sv-sub"  x="645" y="228" text-anchor="middle">température eau</text>
+
+          <!-- alimentation : tout vertical, aucun croisement -->
+          <line x1="80"  y1="160" x2="80"  y2="70"  stroke="var(--hot)" stroke-width="2.5"/>
+          <circle cx="80" cy="70" r="4" fill="var(--hot)"/>
+          <text class="sv-sub" x="88" y="120">VCC</text>
+
+          <line x1="160" y1="280" x2="160" y2="380" stroke="var(--gnd)" stroke-width="2.5"/>
+          <circle cx="160" cy="380" r="4" fill="var(--gnd)"/>
+          <text class="sv-sub" x="168" y="330">GND</text>
+
+          <line x1="330" y1="140" x2="330" y2="70"  stroke="var(--hot)" stroke-width="2.5"/>
+          <circle cx="330" cy="70" r="4" fill="var(--hot)"/>
+          <text class="sv-sub" x="338" y="114">3V3</text>
+
+          <line x1="410" y1="300" x2="410" y2="380" stroke="var(--gnd)" stroke-width="2.5"/>
+          <circle cx="410" cy="380" r="4" fill="var(--gnd)"/>
+          <text class="sv-sub" x="418" y="336">GND</text>
+
+          <line x1="610" y1="160" x2="610" y2="70"  stroke="var(--hot)" stroke-width="2.5"/>
+          <circle cx="610" cy="70" r="4" fill="var(--hot)"/>
+          <text class="sv-sub" x="618" y="120">VCC · rouge</text>
+
+          <line x1="690" y1="280" x2="690" y2="380" stroke="var(--gnd)" stroke-width="2.5"/>
+          <circle cx="690" cy="380" r="4" fill="var(--gnd)"/>
+          <text class="sv-sub" x="698" y="330">GND · noir</text>
+
+          <!-- signaux I²C -->
+          <line x1="300" y1="195" x2="190" y2="195" stroke="var(--i2c)" stroke-width="2.5"/>
+          <text class="sv-label" x="245" y="186" text-anchor="middle" fill="var(--i2c)">IO22 · SCL</text>
+          <line x1="300" y1="235" x2="190" y2="235" stroke="var(--i2c)" stroke-width="2.5"/>
+          <text class="sv-label" x="245" y="226" text-anchor="middle" fill="var(--i2c)">IO21 · SDA</text>
+
+          <!-- OneWire + pull-up -->
+          <line x1="460" y1="215" x2="570" y2="215" stroke="var(--owire)" stroke-width="2.5"/>
+          <text class="sv-label" x="515" y="238" text-anchor="middle" fill="var(--owire)">IO17 · DATA</text>
+
+          <line x1="515" y1="215" x2="515" y2="70" stroke="var(--hot)" stroke-width="2.5"/>
+          <circle cx="515" cy="215" r="4.5" fill="var(--owire)"/>
+          <circle cx="515" cy="70" r="4" fill="var(--hot)"/>
+          <rect x="502" y="118" width="26" height="46" rx="2" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/>
+          <text class="sv-label" x="538" y="136" fill="var(--ink)">4,7 kΩ</text>
+          <text class="sv-sub"   x="538" y="152">pull-up</text>
+        </svg>
+      </div>
+      <figcaption>Le DS18B20 est un bus à drain ouvert : sans la <b>résistance de rappel entre DATA et 3,3 V</b>,
+        la ligne ne remonte jamais et le capteur reste muet. C'est la seule pièce du montage
+        qui ne se voit pas dans le code.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Table de connexions</h2>
+    <div class="grid2">
+      <div>
+        <table>
+          <caption>BMP280 / BME280 — 4 broches</caption>
+          <thead><tr><th>Module</th><th>Vers</th><th>Fil</th></tr></thead>
+          <tbody>
+            <tr><td class="io">VCC</td><td class="io">rail + 3,3 V</td><td><span class="swatch" style="background:var(--hot)"></span>rouge</td></tr>
+            <tr><td class="io">GND</td><td class="io">rail − GND</td><td><span class="swatch" style="background:var(--gnd)"></span>noir</td></tr>
+            <tr><td class="io">SCL</td><td class="io">IO22</td><td><span class="swatch" style="background:var(--i2c)"></span>bleu</td></tr>
+            <tr><td class="io">SDA</td><td class="io">IO21</td><td><span class="swatch" style="background:var(--i2c)"></span>bleu</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <table>
+          <caption>DS18B20 — 3 fils</caption>
+          <thead><tr><th>Sonde</th><th>Vers</th><th>Fil</th></tr></thead>
+          <tbody>
+            <tr><td class="io">VCC</td><td class="io">rail + 3,3 V</td><td><span class="swatch" style="background:var(--hot)"></span>rouge</td></tr>
+            <tr><td class="io">GND</td><td class="io">rail − GND</td><td><span class="swatch" style="background:var(--gnd)"></span>noir</td></tr>
+            <tr><td class="io">DATA</td><td class="io">IO17</td><td><span class="swatch" style="background:var(--owire)"></span>jaune</td></tr>
+            <tr><td class="io">4,7 kΩ</td><td class="io">DATA ↔ 3,3 V</td><td>résistance</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>À vérifier avant de souder</h2>
+    <dl class="traps">
+      <div class="trap critical">
+        <dt>4,7 kΩ</dt>
+        <dd>Entre <b>DATA et 3,3 V</b>, pas entre DATA et GND. Sans elle le DS18B20 ne répond pas —
+          et le symptôme ressemble à s'y méprendre à une sonde morte.</dd>
+      </div>
+      <div class="trap critical">
+        <dt>3,3 V</dt>
+        <dd>Les petits modules BMP/BME 4 broches n'ont souvent <b>ni régulateur ni adaptateur de niveau</b>.
+          Du 5 V les détruit. Prendre le 3V3 de la carte, jamais le 5V.</dd>
+      </div>
+      <div class="trap">
+        <dt>Adresse I²C</dt>
+        <dd>Module 4 broches : <b>0x76 figée</b>, rien à faire. Module 5 ou 6 broches : <code>SDO</code> décide
+          — à GND 0x76, à VCC 0x77. Beaucoup de platines ont déjà un rappel vers GND ; vérifier à
+          l'ohmmètre (≈ 10 kΩ) plutôt que de laisser flotter.</dd>
+      </div>
+      <div class="trap">
+        <dt>BMP ou BME</dt>
+        <dd>Beaucoup de modules vendus « BME280 » sont des <b>BMP280</b> : même boîtier, même adresse,
+          mais pas d'hygromètre. Pool-Data le gère depuis la v1.10 — température et pression,
+          humidité à <code>--.-</code>. Le registre <code>0xD0</code> tranche : 0x60 = BME, 0x58 = BMP.</dd>
+      </div>
+      <div class="trap">
+        <dt>Atmosphère</dt>
+        <dd>C'est le chlore qui a eu la breadboard. Souder ne suffit peut-être pas :
+          prévoir un <b>vernis tropicalisant</b> sur la plaque finie, connecteurs masqués.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Ce que la carte simplifiée libère</h2>
+    <p>En abandonnant l'écran TFT, sept broches redeviennent disponibles :
+      <code>IO5</code>, <code>IO16</code>, <code>IO18</code>, <code>IO19</code>, <code>IO23</code>,
+      <code>IO26</code> et <code>TCK (13)</code>. <code>TDO</code>, <code>SD3</code> et <code>SDD</code>
+      l'étaient déjà.</p>
+    <p class="note"><b>Côté firmware, le câblage ne change rien</b> : <code>SDA_PIN 21</code>,
+      <code>SCL_PIN 22</code> et <code>ONE_WIRE_BUS 17</code> gardent leurs valeurs actuelles.
+      En revanche Pool-Data est construit autour de six vues TFT — sans écran, il faudra une variante
+      du croquis, pas seulement débrancher la nappe.</p>
+  </section>
+
+  <footer>
+    Brochage repris de Pool-Data · CLAUDE.md — GPIO 21 / 22 / 17 inchangés depuis la v1.5
+  </footer>
+
+</div>

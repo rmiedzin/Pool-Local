@@ -172,6 +172,12 @@ Cocher quand implémenté.
     du SoC. Dernier recours.
   - **Reboot préventif hebdomadaire** — masque la cause au lieu de la corriger. À éviter.
 
+- [ ] **Vraisemblance DS18B20 dans `rawOK`** — rejeter toute lecture hors ]-10, 45[ °C
+  > La 1ère lecture d'un boot n'est pas protégée par le spike filter (référence vide) :
+  > un -31,4° de banc d'essai est parti sur ThingSpeak le 09/09/2026 (gravé à vie).
+  > L'app filtre désormais à l'affichage, mais la vraie parade est à la source.
+  > Même modif à faire sur Pool-House_RLCD42 (readWaterTemp).
+
 - [ ] **Cache local coupure internet — bulk update ThingSpeak**
   > Si l'envoi ThingSpeak échoue (box down, coupure internet), continuer à mesurer
   > toutes les 5 min et stocker en RAM (buffer circulaire — 24h = 288 entrées, négligeable).
